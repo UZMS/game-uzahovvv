@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DYING LIGHT 2 - Главное меню</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #0a0a0a;
+            overflow: hidden;
+            font-family: 'Courier New', monospace;
+            cursor: default;
+            height: 100vh;
+            width: 100vw;
+        }
+        
+        /* === PARALLAX LAYERS === */
+        .parallax-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            perspective: 1000px;
+            z-index: 0;
+        }
+        
+        /* Layer 1: Distant skyscrapers */
+        .layer-far {
+            position: absolute;
+            top: -10%;
+            left: -10%;
+            width: 120%;
+            height: 120%;
+            background: 
+                radial-gradient(ellipse at 30% 20%, rgba(255, 140, 0, 0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 30%, rgba(255, 69, 0, 0.06) 0%, transparent 50%),
+                linear-gradient(180deg, 
+                    #0a0a0a 0%, 
+                    #1a1210 30%, 
+                    #2a1a15 60%, 
+                    #1a0f0a 100%);
+            transform: translateZ(-200px);
+            transition: transform 0.1s ease-out;
+        }
+        
+        /* Silhouettes of buildings */
+        .layer-far::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 60%;
+            background: 
+                linear-gradient(90deg, 
+                    transparent 0%, 
+                    rgba(20, 10, 5, 0.9) 5%, 
+                    rgba(20, 10, 5, 0.9) 8%, 
+                    transparent 8%, 
+                    transparent 12%,
+                    rgba(25, 12, 8, 0.95) 12%,
+                    rgba(25, 12, 8, 0.95) 18%,
+                    transparent 18%,
+                    transparent 22%,
+                    rgba(18, 8, 5, 0.85) 22%,
+                    rgba(18, 8, 5, 0.85) 30%,
+                    transparent 30%,
+                    transparent 35%,
+                    rgba(22, 10, 6, 0.9) 35%,
+                    rgba(22, 10, 6, 0.9) 42%,
+                    transparent 42%,
+                    transparent 48%,
+                    rgba(20, 9, 5, 0.88) 48%,
+                    rgba(20, 9, 5, 0.88) 55%,
+                    transparent 55%,
+                    transparent 60%,
+                    rgba(24, 11, 7, 0.92) 60%,
+                    rgba(24, 11, 7, 0.92) 68%,
+                    transparent 68%,
+                    transparent 72%,
+                    rgba(19, 8, 4, 0.85) 72%,
+                    rgba(19, 8, 4, 0.85) 80%,
+                    transparent 80%,
+                    transparent 85%,
+                    rgba(21, 10, 6, 0.9) 85%,
+                    rgba(21, 10, 6, 0.9) 92%,
+                    transparent 92%,
+                    transparent 100%);
+            background-size: 100% 100%;
+            mask-image: linear-gradient(0deg, black 0%, transparent 100%);
+            -webkit-mask-image: linear-gradient(0deg, black 0%, transparent 100%);
+        }
+        
+        /* Layer 2: Midground debris and wires */
+        .layer-mid {
+            position: absolute;
+            top: -5%;
+            left: -5%;
+            width: 110%;
+            height: 110%;
+            transform: translateZ(-100px);
+            transition: transform 0.1s ease-out;
+            opacity: 0.6;
+        }
+        
+        /* Hanging wires */
+        .layer-mid::before {
+            content: '';
+            position: absolute;
+            top: 20%;
+            left: 10%;
+            width: 80%;
+            height: 3px;
+            background: linear-gradient(90deg, 
+                transparent, 
+                rgba(100, 80, 60, 0.4) 10%, 
+                rgba(100, 80, 60, 0.4) 90%, 
+                transparent);
+            box-shadow: 
+                0 50px 0 rgba(100, 80, 60, 0.3),
+                0 100px 0 rgba(100, 80, 60, 0.2),
+                0 150px 0 rgba(100, 80, 60, 0.25);
+            transform: rotate(-2deg);
+        }
+        
+        /* Floating debris */
+        .debris {
+            position: absolute;
+            background: rgba(80, 60, 40, 0.3);
+            border-radius: 2px;
+        }
+        
+        .debris-1 { width: 60px; height: 8px; top: 25%; left: 15%; transform: rotate(15deg); }
+        .debris-2 { width: 40px; height: 6px; top: 40%; left: 70%; transform: rotate(-10deg); }
+        .debris-3 { width: 80px; height: 5px; top: 55%; left: 30%; transform: rotate(5deg); }
+        .debris-4 { width: 30px; height: 10px; top: 35%; left: 50%; transform: rotate(-20deg); }
+        
+        /* Layer 3: Foreground dust particles */
+        .layer-near {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            transform: translateZ(0);
+            transition: transform 0.1s ease-out;
+        }
+        
+        .dust-particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: rgba(255, 200, 100, 0.4);
+            border-radius: 50%;
+            animation: floatParticle linear infinite;
+        }
+        
+        @keyframes floatParticle {
+            0%, 100% { transform: translateY(0) translateX(0); opacity: 0; }
+            10% { opacity: 0.6; }
+            50% { transform: translateY(-100px) translateX(20px); opacity: 0.3; }
+            90% { opacity: 0.1; }
+        }
+        
+        /* === VOLUMETRIC LIGHT BEAM === */
+        .volumetric-light {
+            position: fixed;
+            top: -20%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 120%;
+            background: linear-gradient(180deg, 
+                rgba(255, 220, 150, 0.15) 0%, 
+                rgba(255, 200, 100, 0.08) 30%, 
+                transparent 70%);
+            filter: blur(20px);
+            z-index: 1;
+            opacity: 0;
+            animation: lightBeamAppear 2s ease-out forwards;
+            animation-delay: 2s;
+        }
+        
+        .volumetric-light::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 10%;
+            width: 80%;
+            height: 100%;
+            background: linear-gradient(180deg, 
+                rgba(255, 240, 200, 0.2) 0%, 
+                rgba(255, 220, 150, 0.1) 40%, 
+                transparent 80%);
+            filter: blur(15px);
+        }
+        
+        @keyframes lightBeamAppear {
+            0% { opacity: 0; width: 10px; }
+            50% { opacity: 0.5; width: 150px; }
+            100% { opacity: 1; width: 200px; }
+        }
+        
+        /* === FLASHLIGHT FLICKER === */
+        .flashlight-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            pointer-events: none;
+            animation: flashlightFlicker 2s ease-out forwards;
+        }
+        
+        @keyframes flashlightFlicker {
+            0% { background: rgba(255, 250, 230, 0); }
+            5% { background: rgba(255, 250, 230, 0.8); }
+            10% { background: rgba(255, 250, 230, 0); }
+            15% { background: rgba(255, 250, 230, 0.6); }
+            20% { background: rgba(255, 250, 230, 0); }
+            25% { background: rgba(255, 250, 230, 0.7); }
+            30% { background: rgba(255, 250, 230, 0); }
+            35% { background: rgba(255, 250, 230, 0.5); }
+            40% { background: rgba(255, 250, 230, 0); }
+            50% { background: rgba(255, 250, 230, 0.3); }
+            60% { background: rgba(255, 250, 230, 0); }
+            70% { background: rgba(255, 250, 230, 0.15); }
+            80% { background: rgba(255, 250, 230, 0); }
+            100% { background: rgba(255, 250, 230, 0); }
+        }
+        
+        /* === GRAIN & VIGNETTE === */
+        .grain {
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            opacity: 0.06;
+            background-image: url('data:image/svg+xml,<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg"><filter id="noise"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="4" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(%23noise)" opacity="1"/></svg>');
+            animation: grainShift 0.3s steps(5) infinite;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        @keyframes grainShift {
+            0% { transform: translate(0, 0); }
+            50% { transform: translate(-5%, 3%); }
+            100% { transform: translate(0, 0); }
+        }
+        
+        .vignette {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.85) 100%);
+            pointer-events: none;
+            z-index: 2;
+        }
+        
+        /* === RED STROBE GLITCH === */
+        .red-strobe {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 0, 0, 0.6);
+            z-index: 100;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.05s;
+        }
+        
+        .red-strobe.active {
+            animation: redStrobeGlitch 0.3s ease-out;
+        }
+        
+        @keyframes redStrobeGlitch {
+            0% { opacity: 0.8; }
+            10% { opacity: 0; }
+            20% { opacity: 0.6; }
+            30% { opacity: 0; }
+            40% { opacity: 0.4; }
+            50% { opacity: 0; }
+            60% { opacity: 0.2; }
+            70% { opacity: 0; }
+            80% { opacity: 0.1; }
+            100% { opacity: 0; }
+        }
+        
+        /* === MENU CONTAINER === */
+        .menu-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+        }
+        
+        /* Game Title */
+        .game-title {
+            color: #e8d8c0;
+            font-size: 72px;
+            font-weight: bold;
+            letter-spacing: 14px;
+            text-transform: uppercase;
+            text-shadow: 
+                0 0 40px rgba(232, 216, 192, 0.6),
+                0 0 80px rgba(232, 216, 192, 0.3),
+                0 0 120px rgba(255, 140, 0, 0.2);
+            margin-bottom: 8px;
+            animation: titlePulse 4s ease-in-out infinite;
+            position: relative;
+        }
+        
+        .game-title::after {
+            content: 'DYING LIGHT 2';
+            position: absolute;
+            top: 0;
+            left: 2px;
+            color: rgba(255, 0, 0, 0.15);
+            animation: glitchTitle 3s ease-in-out infinite;
+            clip-path: inset(0 0 60% 0);
+        }
+        
+        @keyframes glitchTitle {
+            0%, 95%, 100% { transform: translate(0); }
+            96% { transform: translate(-3px, 1px); }
+            97% { transform: translate(3px, -1px); }
+            98% { transform: translate(-2px, 0); }
+        }
+        
+        @keyframes titlePulse {
+            0%, 100% { 
+                text-shadow: 
+                    0 0 40px rgba(232, 216, 192, 0.6),
+                    0 0 80px rgba(232, 216, 192, 0.3),
+                    0 0 120px rgba(255, 140, 0, 0.2);
+            }
+            50% { 
+                text-shadow: 
+                    0 0 50px rgba(232, 216, 192, 0.8),
+                    0 0 100px rgba(232, 216, 192, 0.4),
+                    0 0 150px rgba(255, 140, 0, 0.3);
+            }
+        }
+        
+        .game-subtitle {
+            color: #5a4a3a;
+            font-size: 13px;
+            letter-spacing: 10px;
+            text-transform: uppercase;
+            margin-bottom: 70px;
+        }
+        
+        /* === CONVEX LENS BUTTONS === */
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            align-items: center;
+        }
+        
+        .menu-button {
+            position: relative;
+            color: #c8b898;
+            font-size: 22px;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            letter-spacing: 8px;
+            text-transform: uppercase;
+            background: transparent;
+            border: none;
+            padding: 20px 70px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-shadow: 0 0 10px rgba(200, 184, 152, 0.4);
+            overflow: hidden;
+        }
+        
+        /* Convex lens effect */
+        .menu-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(145deg, 
+                rgba(255, 255, 255, 0.08) 0%, 
+                transparent 40%, 
+                transparent 60%, 
+                rgba(0, 0, 0, 0.15) 100%);
+            border: 1px solid rgba(200, 184, 152, 0.3);
+            border-radius: 50% / 30%;
+            box-shadow: 
+                inset 0 0 30px rgba(200, 184, 152, 0.1),
+                0 0 20px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+        }
+        
+        /* Chromatic aberration on button */
+        .menu-button::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: transparent;
+            text-shadow: 
+                -2px 0 rgba(255, 0, 0, 0.3),
+                2px 0 rgba(0, 255, 255, 0.3);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+        
+        .menu-button:hover::before {
+            background: linear-gradient(145deg, 
+                rgba(255, 255, 200, 0.15) 0%, 
+                transparent 40%, 
+                transparent 60%, 
+                rgba(0, 0, 0, 0.1) 100%);
+            border-color: rgba(255, 220, 100, 0.5);
+            box-shadow: 
+                inset 0 0 40px rgba(255, 220, 100, 0.15),
+                0 0 30px rgba(255, 220, 100, 0.2),
+                0 0 60px rgba(255, 220, 100, 0.1);
+            border-radius: 50% / 35%;
+        }
+        
+        .menu-button:hover {
+            color: #ffe0a0;
+            text-shadow: 
+                0 0 20px rgba(255, 220, 100, 0.8),
+                0 0 40px rgba(255, 220, 100, 0.4),
+                0 0 60px rgba(255, 220, 100, 0.2);
+            transform: scale(1.05);
+        }
+        
+        .menu-button:hover::after {
+            opacity: 1;
+        }
+        
+        .menu-button:active {
+            transform: scale(0.98);
+        }
+        
+        /* EXIT button special hover effect */
+        .menu-button.exit-btn:hover {
+            animation: exitGlitch 0.3s ease-in-out;
+        }
+        
+        @keyframes exitGlitch {
+            0%, 100% { transform: scale(1.05); }
+            25% { transform: scale(1.05) skewX(2deg); }
+            50% { transform: scale(1.05) skewX(-2deg); }
+            75% { transform: scale(1.05) skewX(1deg); }
+        }
+        
+        /* Version info */
+        .version-info {
+            position: fixed;
+            bottom: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #2a2a2a;
+            font-size: 10px;
+            letter-spacing: 3px;
+            z-index: 20;
+        }
+        
+        /* Scanlines */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.08) 0px,
+                rgba(0, 0, 0, 0.08) 1px,
+                transparent 1px,
+                transparent 3px
+            );
+            pointer-events: none;
+            z-index: 11;
+            opacity: 0.4;
+        }
+    </style>
+</head>
+<body>
+    <!-- Parallax layers -->
+    <div class="parallax-container">
+        <div class="layer-far" id="layerFar"></div>
+        <div class="layer-mid" id="layerMid">
+            <div class="debris debris-1"></div>
+            <div class="debris debris-2"></div>
+            <div class="debris debris-3"></div>
+            <div class="debris debris-4"></div>
+        </div>
+        <div class="layer-near" id="layerNear"></div>
+    </div>
+    
+    <!-- Volumetric light beam -->
+    <div class="volumetric-light"></div>
+    
+    <!-- Effects overlays -->
+    <div class="flashlight-overlay"></div>
+    <div class="grain"></div>
+    <div class="vignette"></div>
+    <div class="scanlines"></div>
+    <div class="red-strobe" id="redStrobe"></div>
+    
+    <!-- Menu container -->
+    <div class="menu-container">
+        <div class="game-title" id="gameTitle">DYING LIGHT 2</div>
+        <div class="game-subtitle">Stay Human</div>
+        
+        <div class="menu-buttons">
+            <button class="menu-button" data-text="PLAY" onclick="startGame()">
+                PLAY
+            </button>
+            <button class="menu-button" data-text="SETTINGS" onclick="showSettings()">
+                SETTINGS
+            </button>
+            <button class="menu-button exit-btn" data-text="EXIT" id="exitBtn" onmouseenter="triggerRedStrobe()" onclick="exitGame()">
+                EXIT
+            </button>
+        </div>
+    </div>
+    
+    <div class="version-info">VERSION 1.0 | BETA | UNREAL ENGINE 5 STYLE</div>
+    
+    <script>
+        // === PARALLAX EFFECT ===
+        const layerFar = document.getElementById('layerFar');
+        const layerMid = document.getElementById('layerMid');
+        const layerNear = document.getElementById('layerNear');
+        const gameTitle = document.getElementById('gameTitle');
+        
+        document.addEventListener('mousemove', (e) => {
+            const x = (e.clientX / window.innerWidth - 0.5) * 2;
+            const y = (e.clientY / window.innerHeight - 0.5) * 2;
+            
+            // Far layer (slowest)
+            layerFar.style.transform = `translateZ(-200px) translate(${x * -5}px, ${y * -5}px)`;
+            
+            // Mid layer
+            layerMid.style.transform = `translateZ(-100px) translate(${x * -15}px, ${y * -10}px)`;
+            
+            // Near layer (fastest)
+            layerNear.style.transform = `translate(${x * -25}px, ${y * -20}px)`;
+            
+            // Title parallax
+            gameTitle.style.transform = `translate(${x * 10}px, ${y * 5}px)`;
+        });
+        
+        // === DUST PARTICLES ===
+        function createDustParticles() {
+            const layer = document.getElementById('layerNear');
+            for (let i = 0; i < 30; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'dust-particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 5 + 's';
+                particle.style.animationDuration = (3 + Math.random() * 4) + 's';
+                particle.style.width = (1 + Math.random() * 2) + 'px';
+                particle.style.height = particle.style.width;
+                layer.appendChild(particle);
+            }
+        }
+        createDustParticles();
+        
+        // === RED STROBE GLITCH ===
+        function triggerRedStrobe() {
+            const strobe = document.getElementById('redStrobe');
+            strobe.classList.add('active');
+            setTimeout(() => {
+                strobe.classList.remove('active');
+            }, 300);
+        }
+        
+        // === BUTTON ACTIONS ===
+        function startGame() {
+            document.body.style.transition = 'opacity 0.5s ease';
+            document.body.style.opacity = '0';
+            setTimeout(() => {
+                window.location.href = 'index.html';
+            }, 500);
+        }
+        
+        function showSettings() {
+            alert('Settings panel coming soon!');
+        }
+        
+        function exitGame() {
+            if (confirm('Вы действительно хотите выйти?')) {
+                window.close();
+                // Fallback for browsers that block window.close()
+                setTimeout(() => {
+                    window.location.href = 'about:blank';
+                }, 100);
+            }
+        }
+        
+        // === RANDOM GLITCH EFFECTS ===
+        function randomGlitch() {
+            if (Math.random() > 0.7) {
+                const title = document.getElementById('gameTitle');
+                title.style.textShadow = `
+                    ${Math.random() * 10 - 5}px 0 rgba(255, 0, 0, 0.3),
+                    ${Math.random() * 10 - 5}px 0 rgba(0, 255, 255, 0.3),
+                    0 0 40px rgba(232, 216, 192, 0.6)`;
+                setTimeout(() => {
+                    title.style.textShadow = '';
+                }, 50);
+            }
+        }
+        setInterval(randomGlitch, 2000);
+    </script>
+</body>
+</html>

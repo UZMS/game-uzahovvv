@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bodycam FPS</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { overflow: hidden; background: #000; }
+        canvas { display: block; }
+        
+        #blocker {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); display: flex;
+            justify-content: center; align-items: center; z-index: 100;
+        }
+        #instructions { text-align: center; color: #fff; font-family: monospace; }
+        #instructions h1 { font-size: 36px; margin-bottom: 20px; }
+        #instructions p { font-size: 16px; margin: 5px 0; }
+
+        /* Bodycam overlay effects */
+        #bodycam-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 50;
+        }
+
+        /* Vignette effect */
+        #vignette {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.7) 100%);
+            pointer-events: none; z-index: 51;
+        }
+
+        /* Scanlines */
+        #scanlines {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15) 0px,
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 3px
+            );
+            pointer-events: none; z-index: 52;
+            opacity: 0.6;
+        }
+
+        /* Film grain animation */
+        #grain {
+            position: fixed; top: -50%; left: -50%; width: 200%; height: 200%;
+            pointer-events: none; z-index: 53;
+            opacity: 0.08;
+            background-image: url('data:image/svg+xml,<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg"><filter id="noise"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="4" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(%23noise)" opacity="1"/></svg>');
+            animation: grain 0.5s steps(10) infinite;
+        }
+
+        @keyframes grain {
+            0%, 100% { transform: translate(0, 0); }
+            10% { transform: translate(-5%, -10%); }
+            20% { transform: translate(-15%, 5%); }
+            30% { transform: translate(7%, -25%); }
+            40% { transform: translate(-5%, 25%); }
+            50% { transform: translate(-15%, 10%); }
+            60% { transform: translate(15%, 0%); }
+            70% { transform: translate(0%, 15%); }
+            80% { transform: translate(3%, 35%); }
+            90% { transform: translate(-10%, 10%); }
+        }
+
+        /* Bodycam HUD */
+        #hud {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 60;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* Recording indicator */
+        #rec-indicator {
+            position: absolute; top: 30px; left: 30px;
+            display: flex; align-items: center; gap: 10px;
+            color: #fff; font-size: 18px; font-weight: bold;
+            text-shadow: 0 0 10px rgba(255,0,0,0.8);
+        }
+        #rec-dot {
+            width: 15px; height: 15px; border-radius: 50%;
+            background: #ff0000;
+            animation: blink 1s ease-in-out infinite;
+            box-shadow: 0 0 10px #ff0000, 0 0 20px #ff0000;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.2; }
+        }
+
+        /* Timestamp */
+        #timestamp {
+            position: absolute; bottom: 30px; left: 30px;
+            color: #fff; font-size: 16px;
+            text-shadow: 0 0 5px rgba(255,255,255,0.5);
+            letter-spacing: 2px;
+        }
+
+        /* Camera ID */
+        #camera-id {
+            position: absolute; top: 30px; right: 30px;
+            color: #fff; font-size: 14px; text-align: right;
+            text-shadow: 0 0 5px rgba(255,255,255,0.5);
+        }
+
+        /* Crosshair */
+        #crosshair {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px; height: 20px;
+        }
+        #crosshair::before, #crosshair::after {
+            content: ''; position: absolute; background: rgba(255,255,255,0.7);
+        }
+        #crosshair::before {
+            width: 2px; height: 100%; left: 50%; transform: translateX(-50%);
+        }
+        #crosshair::after {
+            height: 2px; width: 100%; top: 50%; transform: translateY(-50%);
+        }
+
+        /* Lens distortion border */
+        #lens-border {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 54;
+            box-shadow: inset 0 0 150px rgba(0,0,0,0.9);
+            border-radius: 30px;
+        }
+
+        /* Chromatic aberration simulation via border colors */
+        #chromatic-border {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 55;
+            box-shadow: 
+                inset 5px 0 30px rgba(255,0,0,0.15),
+                inset -5px 0 30px rgba(0,0,255,0.15),
+                inset 0 5px 30px rgba(0,255,0,0.1),
+                inset 0 -5px 30px rgba(255,0,255,0.1);
+            border-radius: 25px;
+        }
+
+        /* Color grading overlay */
+        #color-grade {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 56;
+            background: linear-gradient(135deg, 
+                rgba(100, 120, 140, 0.1) 0%, 
+                transparent 50%, 
+                rgba(80, 100, 120, 0.08) 100%);
+            mix-blend-mode: multiply;
+        }
+
+        /* Light leak effect */
+        #light-leak {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 57;
+            background: radial-gradient(ellipse at 80% 20%, 
+                rgba(255, 200, 100, 0.1) 0%, 
+                transparent 50%);
+            animation: lightLeak 8s ease-in-out infinite alternate;
+        }
+
+        @keyframes lightLeak {
+            0% { opacity: 0.3; transform: translate(0, 0); }
+            25% { opacity: 0.6; transform: translate(-5%, 3%); }
+            50% { opacity: 0.4; transform: translate(3%, -2%); }
+            75% { opacity: 0.7; transform: translate(-2%, 5%); }
+            100% { opacity: 0.5; transform: translate(0, 0); }
+        }
+
+        /* HUD info bars */
+        #battery {
+            position: absolute; bottom: 30px; right: 30px;
+            color: #fff; font-size: 14px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        #battery-icon {
+            width: 30px; height: 15px; border: 2px solid #fff;
+            position: relative; padding: 2px;
+        }
+        #battery-icon::after {
+            content: ''; position: absolute; right: -5px; top: 50%;
+            transform: translateY(-50%); width: 3px; height: 8px;
+            background: #fff;
+        }
+        #battery-level {
+            height: 100%; width: 75%; background: #00ff00;
+        }
+
+        /* Ammo display */
+        #ammo-display {
+            position: absolute;
+            bottom: 30px;
+            right: 120px;
+            color: #fff;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+            letter-spacing: 2px;
+        }
+
+        /* Inventory */
+        #inventory {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 600px;
+            max-width: 90vw;
+            background: rgba(20, 20, 20, 0.95);
+            border: 2px solid rgba(100, 100, 100, 0.5);
+            padding: 30px;
+            z-index: 300;
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+        }
+
+        #inventory h2 {
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            font-size: 24px;
+            letter-spacing: 5px;
+            text-align: center;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+
+        .inventory-slot {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            background: rgba(40, 40, 40, 0.8);
+            border: 1px solid rgba(100, 100, 100, 0.3);
+            transition: all 0.2s ease;
+        }
+
+        .inventory-slot:hover {
+            border-color: rgba(255, 255, 255, 0.5);
+            background: rgba(50, 50, 50, 0.8);
+        }
+
+        .inventory-slot.equipped {
+            border-color: rgba(255, 200, 0, 0.6);
+            box-shadow: 0 0 15px rgba(255, 200, 0, 0.2);
+        }
+
+        .slot-icon {
+            width: 50px;
+            height: 50px;
+            background: rgba(60, 60, 60, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            border: 1px solid rgba(100, 100, 100, 0.3);
+        }
+
+        .slot-info {
+            flex: 1;
+        }
+
+        .slot-name {
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            letter-spacing: 2px;
+        }
+
+        .slot-type {
+            color: rgba(200, 200, 200, 0.6);
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        .slot-count {
+            color: #ffaa00;
+            font-family: 'Courier New', monospace;
+            font-size: 18px;
+        }
+
+        .inventory-hint {
+            color: rgba(200, 200, 200, 0.4);
+            font-size: 12px;
+            text-align: center;
+            margin-top: 10px;
+            letter-spacing: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Bodycam effects overlay -->
+    <div id="bodycam-overlay"></div>
+    <div id="vignette"></div>
+    <div id="scanlines"></div>
+    <div id="grain"></div>
+    <div id="lens-border"></div>
+    <div id="chromatic-border"></div>
+    <div id="color-grade"></div>
+    <div id="light-leak"></div>
+
+    <!-- HUD -->
+    <div id="hud">
+        <div id="rec-indicator">
+            <div id="rec-dot"></div>
+            <span>REC</span>
+        </div>
+        <div id="timestamp"></div>
+        <div id="camera-id">
+            BODYCAM #4721<br>
+            OFFICER: J. DOE<br>
+            PRECINCT: 12TH
+        </div>
+        <div id="crosshair"></div>
+        <div id="battery">
+            <span>75%</span>
+            <div id="battery-icon"><div id="battery-level"></div></div>
+        </div>
+        <div id="ammo-display">7 / 7</div>
+    </div>
+
+    <!-- Inventory -->
+    <div id="inventory">
+        <h2>INVENTORY</h2>
+        <div class="inventory-slot equipped">
+            <div class="slot-icon">🔫</div>
+            <div class="slot-info">
+                <div class="slot-name">Colt 1911</div>
+                <div class="slot-type">PISTOL</div>
+            </div>
+            <div class="slot-count">EQUIPPED</div>
+        </div>
+        <div class="inventory-slot">
+            <div class="slot-icon">📦</div>
+            <div class="slot-info">
+                <div class="slot-name">9mm Ammo</div>
+                <div class="slot-type">AMMUNITION</div>
+            </div>
+            <div class="slot-count">x35</div>
+        </div>
+        <div class="inventory-slot">
+            <div class="slot-icon">➕</div>
+            <div class="slot-info">
+                <div class="slot-name">Medkit</div>
+                <div class="slot-type">HEALING</div>
+            </div>
+            <div class="slot-count">x2</div>
+        </div>
+        <div class="inventory-hint">PRESS TAB TO CLOSE</div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script>
+        const state = {
+            isLocked: false,
+            moveForward: false, moveBackward: false,
+            moveLeft: false, moveRight: false,
+            canJump: true,
+            velocity: new THREE.Vector3(),
+            direction: new THREE.Vector3()
+        };
+
+        const scene = new THREE.Scene();
+        // Fog for atmosphere
+        scene.fog = new THREE.FogExp2(0x8899aa, 0.015);
+
+        // Camera with wider FOV for bodycam feel
+        const camera = new THREE.PerspectiveCamera(90, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 1.7, 5);
+
+        // Gun container attached to camera
+        const gunContainer = new THREE.Group();
+        gunContainer.position.set(0.3, -0.25, -0.5);
+        camera.add(gunContainer);
+        scene.add(camera);
+
+        // Gun variables
+        let gunModel = null;
+        let isReloading = false;
+        let currentAmmo = 7;
+        const maxAmmo = 7;
+        let canShoot = true;
+        const shootCooldown = 300; // ms between shots
+
+        // Bullets array
+        const bullets = [];
+        const bulletSpeed = 50;
+        const bulletGeometry = new THREE.SphereGeometry(0.02, 4, 4);
+        const bulletMaterial = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+
+        // Pistol shot sound
+        const pistolSound = new Audio('main-menu/звуки/loud-pistol-shot.mp3');
+        pistolSound.volume = 0.4;
+
+        // Shoot function
+        function shoot() {
+            if (!canShoot || isReloading || currentAmmo <= 0) return;
+            
+            canShoot = false;
+            currentAmmo--;
+            updateAmmoDisplay();
+
+            // Play pistol shot sound
+            pistolSound.currentTime = 0;
+            pistolSound.play().catch(e => console.log('Pistol sound failed:', e));
+
+            // Create bullet
+            const bullet = new THREE.Mesh(bulletGeometry, bulletMaterial);
+            const startPos = new THREE.Vector3();
+            camera.getWorldPosition(startPos);
+            const direction = new THREE.Vector3();
+            camera.getWorldDirection(direction);
+            
+            bullet.position.copy(startPos).add(direction.multiplyScalar(0.5));
+            bullet.userData.velocity = direction.normalize().clone().multiplyScalar(bulletSpeed);
+            bullet.userData.life = 2; // seconds
+            
+            scene.add(bullet);
+            bullets.push(bullet);
+
+            // Muzzle flash
+            const flash = new THREE.PointLight(0xffaa00, 2, 5);
+            const flashPos = new THREE.Vector3();
+            gunContainer.getWorldPosition(flashPos);
+            flash.position.copy(flashPos);
+            scene.add(flash);
+            setTimeout(() => scene.remove(flash), 50);
+
+            setTimeout(() => { canShoot = true; }, shootCooldown);
+        }
+
+        // Reload function
+        function reload() {
+            if (isReloading || currentAmmo === maxAmmo) return;
+            isReloading = true;
+            
+            setTimeout(() => {
+                currentAmmo = maxAmmo;
+                isReloading = false;
+                updateAmmoDisplay();
+            }, 1500);
+        }
+
+        function updateAmmoDisplay() {
+            const ammoEl = document.getElementById('ammo-display');
+            if (ammoEl) {
+                ammoEl.textContent = currentAmmo + ' / ' + maxAmmo;
+            }
+        }
+
+        // Inventory system
+        let inventoryOpen = false;
+
+        function toggleInventory() {
+            inventoryOpen = !inventoryOpen;
+            const inventoryEl = document.getElementById('inventory');
+            if (inventoryOpen) {
+                inventoryEl.style.display = 'flex';
+                document.body.requestPointerLock();
+            } else {
+                inventoryEl.style.display = 'none';
+            }
+        }
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.9;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // Collision detection system
+        const collidableObjects = [];
+        const collisionRaycaster = new THREE.Raycaster();
+        const collisionDownRay = new THREE.Raycaster();
+        const collisionHorizontalRays = [];
+        
+        // Create horizontal rays for wall collision (8 directions)
+        for (let i = 0; i < 8; i++) {
+            collisionHorizontalRays.push(new THREE.Raycaster());
+        }
+
+        function checkCollision(position, movementVector) {
+            const playerHeight = 1.7;
+            const collisionDistance = 0.5;
+            
+            // Check horizontal collisions (walls)
+            const directions = [
+                new THREE.Vector3(1, 0, 0),
+                new THREE.Vector3(-1, 0, 0),
+                new THREE.Vector3(0, 0, 1),
+                new THREE.Vector3(0, 0, -1),
+                new THREE.Vector3(0.707, 0, 0.707),
+                new THREE.Vector3(-0.707, 0, 0.707),
+                new THREE.Vector3(0.707, 0, -0.707),
+                new THREE.Vector3(-0.707, 0, -0.707)
+            ];
+
+            for (let i = 0; i < directions.length; i++) {
+                const dir = directions[i].clone();
+                // Rotate direction based on camera rotation
+                const yaw = new THREE.Euler(0, mouseEuler.y, 0, 'YXZ');
+                dir.applyEuler(yaw);
+                
+                const rayOrigin = position.clone();
+                rayOrigin.y = playerHeight / 2;
+                
+                collisionHorizontalRays[i].set(rayOrigin, dir);
+                collisionHorizontalRays[i].far = collisionDistance;
+                
+                const intersects = collisionHorizontalRays[i].intersectObjects(collidableObjects, true);
+                if (intersects.length > 0) {
+                    // Push back from the wall
+                    const pushBack = dir.clone().negate().multiplyScalar(collisionDistance - intersects[0].distance);
+                    position.add(pushBack);
+                }
+            }
+
+            // Check floor collision
+            collisionDownRay.set(position.clone(), new THREE.Vector3(0, -1, 0));
+            collisionDownRay.far = playerHeight + 0.1;
+            const floorIntersects = collisionDownRay.intersectObjects(collidableObjects, true);
+            
+            if (floorIntersects.length > 0) {
+                const floorY = floorIntersects[0].point.y;
+                if (position.y - playerHeight < floorY + 0.1) {
+                    position.y = floorY + playerHeight;
+                    state.velocity.y = Math.max(0, state.velocity.y);
+                    state.canJump = true;
+                }
+            }
+
+            // Check ceiling collision
+            collisionDownRay.set(position.clone(), new THREE.Vector3(0, 1, 0));
+            collisionDownRay.far = 1;
+            const ceilingIntersects = collisionDownRay.intersectObjects(collidableObjects, true);
+            if (ceilingIntersects.length > 0 && state.velocity.y > 0) {
+                state.velocity.y = 0;
+            }
+        }
+
+        // Load the placee 3D model
+        const gltfLoader = new THREE.GLTFLoader();
+        let modelLoaded = false;
+
+        // Load gun model first
+        gltfLoader.load('main-menu/gun/scene.gltf', function(gltf) {
+            gunModel = gltf.scene;
+            gunModel.scale.set(0.015, 0.015, 0.015);
+            gunModel.position.set(0, 0, -0.5); // Fixed position relative to camera
+            gunModel.rotation.set(0, 0, 0); // No rotation - gun points forward by default
+            gunContainer.add(gunModel);
+            console.log('Gun model loaded');
+        }, undefined, function(error) {
+            console.error('Error loading gun model:', error);
+        });
+
+        gltfLoader.load('placee/scene.gltf', function(gltf) {
+            const model = gltf.scene;
+            model.traverse(function(child) {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                    collidableObjects.push(child);
+                }
+            });
+            scene.add(model);
+            modelLoaded = true;
+            console.log('Placee model loaded successfully');
+        }, undefined, function(error) {
+            console.error('Error loading placee model:', error);
+            // Fallback: create a simple environment if model fails to load
+            createFallbackEnvironment();
+        });
+
+        function createFallbackEnvironment() {
+            // Ground
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(100, 100),
+                new THREE.MeshLambertMaterial({ color: 0x5a6b4a })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            collidableObjects.push(ground);
+
+            // Some walls
+            createBuilding(0, -10, 20, 5, 1, 0x666666);
+            createBuilding(-10, 0, 1, 5, 20, 0x777777);
+            createBuilding(10, 0, 1, 5, 20, 0x777777);
+        }
+
+        // Post-processing for fisheye and chromatic aberration
+        const postScene = new THREE.Scene();
+        const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+        
+        const renderTarget = new THREE.WebGLRenderTarget(
+            window.innerWidth, window.innerHeight,
+            { minFilter: THREE.LinearFilter, magFilter: THREE.NearestFilter }
+        );
+
+        // Custom shader material for bodycam effects
+        const bodycamShader = {
+            uniforms: {
+                tDiffuse: { value: null },
+                time: { value: 0 },
+                distortion: { value: 0.25 },
+                chromaticAmount: { value: 0.004 },
+                resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) }
+            },
+            vertexShader: `
+                varying vec2 vUv;
+                void main() {
+                    vUv = uv;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform sampler2D tDiffuse;
+                uniform float time;
+                uniform float distortion;
+                uniform float chromaticAmount;
+                uniform vec2 resolution;
+                varying vec2 vUv;
+
+                // Barrel distortion for fisheye effect
+                vec2 barrelDistortion(vec2 uv, float amount) {
+                    vec2 center = uv - 0.5;
+                    float r2 = center.x * center.x + center.y * center.y;
+                    float distortion = 1.0 + amount * r2 + amount * amount * r2 * r2;
+                    return center * distortion + 0.5;
+                }
+
+                void main() {
+                    // Apply barrel distortion
+                    vec2 distortedUv = barrelDistortion(vUv, distortion);
+                    
+                    // Check if distorted UV is out of bounds
+                    if (distortedUv.x < 0.0 || distortedUv.x > 1.0 || 
+                        distortedUv.y < 0.0 || distortedUv.y > 1.0) {
+                        gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+                        return;
+                    }
+
+                    // Chromatic aberration - sample R, G, B at slightly different positions
+                    float aberrX = chromaticAmount * (distortedUv.x - 0.5);
+                    float aberrY = chromaticAmount * (distortedUv.y - 0.5);
+                    
+                    float r = texture2D(tDiffuse, distortedUv + vec2(aberrX, aberrY)).r;
+                    float g = texture2D(tDiffuse, distortedUv).g;
+                    float b = texture2D(tDiffuse, distortedUv - vec2(aberrX, aberrY)).b;
+                    
+                    // Color grading - slightly desaturated with blue tint
+                    vec3 color = vec3(r, g, b);
+                    color = mix(color, vec3(dot(color, vec3(0.299, 0.587, 0.114))), 0.15);
+                    color *= vec3(0.95, 0.98, 1.05); // Slight blue tint
+                    
+                    // Contrast boost
+                    color = (color - 0.5) * 1.15 + 0.5;
+                    
+                    // Subtle noise/grain
+                    float noise = fract(sin(dot(distortedUv * time, vec2(12.9898, 78.233))) * 43758.5453);
+                    color += (noise - 0.5) * 0.04;
+                    
+                    gl_FragColor = vec4(color, 1.0);
+                }
+            `
+        };
+
+        const postMaterial = new THREE.ShaderMaterial(bodycamShader);
+        const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMaterial);
+        postScene.add(postQuad);
+
+        // Indoor warm lighting
+        const ambientLight = new THREE.AmbientLight(0xffeedd, 1.5);
+        scene.add(ambientLight);
+        
+        // Warm point lights for cafe atmosphere
+        const warmLight1 = new THREE.PointLight(0xffaa55, 1.2, 15);
+        warmLight1.position.set(0, 3, 0);
+        scene.add(warmLight1);
+        const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+        sun.position.set(50, 100, 50);
+        sun.castShadow = true;
+        sun.shadow.camera.left = -50;
+        sun.shadow.camera.right = 50;
+        sun.shadow.camera.top = 50;
+        sun.shadow.camera.bottom = -50;
+        sun.shadow.mapSize.width = 2048;
+        sun.shadow.mapSize.height = 2048;
+        scene.add(sun);
+
+        // Door system
+        let isIndoors = true;
+        let isTransitioning = false;
+        let transitionAlpha = 0;
+        let transitionTarget = 0;
+        
+        // Door zones
+        const doorZones = [];
+        
+        // Create door marker
+        function createDoorMarker(position, normal, name) {
+            const geometry = new THREE.PlaneGeometry(1.5, 2.5);
+            const material = new THREE.MeshBasicMaterial({ 
+                color: 0x00ff00, 
+                transparent: true, 
+                opacity: 0.15,
+                side: THREE.DoubleSide
+            });
+            const marker = new THREE.Mesh(geometry, material);
+            marker.position.copy(position);
+            marker.lookAt(position.clone().add(normal));
+            marker.userData = { isDoor: true, doorName: name };
+            scene.add(marker);
+            return marker;
+        }
+        
+        // Setup door positions
+        function setupDoors() {
+            // Door 1: Near glass windows (main entrance) - смещен влево-назад
+            doorZones.push({
+                position: new THREE.Vector3(2, 0, 7),
+                normal: new THREE.Vector3(0, 0, -1),
+                name: 'Главный вход',
+                outsidePosition: new THREE.Vector3(2, 0, 12),
+                marker: null
+            });
+            
+            // Door 2: Right of cash register (service door)
+            doorZones.push({
+                position: new THREE.Vector3(-5, 0, -3),
+                normal: new THREE.Vector3(-1, 0, 0),
+                name: 'Служебный вход',
+                outsidePosition: new THREE.Vector3(-10, 0, -3),
+                marker: null
+            });
+            
+            // Create visual markers for doors
+            doorZones.forEach(door => {
+                door.marker = createDoorMarker(door.position, door.normal, door.name);
+            });
+        }
+        
+        // Check door proximity
+        function checkDoorProximity() {
+            if (isTransitioning) return;
+            
+            let nearDoor = null;
+            doorZones.forEach(door => {
+                const distance = camera.position.distanceTo(door.position);
+                if (distance < 2.5) {
+                    nearDoor = door;
+                }
+            });
+            
+            if (nearDoor) {
+                showDoorHint(nearDoor.name);
+            } else {
+                hideDoorHint();
+            }
+        }
+        
+        // Door hint element
+        let doorHintElement = null;
+        
+        function showDoorHint(doorName) {
+            if (!doorHintElement) {
+                doorHintElement = document.createElement('div');
+                doorHintElement.style.cssText = `
+                    position: fixed;
+                    top: 60%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    color: #fff;
+                    font-family: 'Courier New', monospace;
+                    font-size: 18px;
+                    text-shadow: 0 0 10px rgba(255,255,255,0.8);
+                    z-index: 70;
+                    pointer-events: none;
+                    text-align: center;
+                `;
+                document.body.appendChild(doorHintElement);
+            }
+            doorHintElement.textContent = `[E] ${doorName}`;
+            doorHintElement.style.display = 'block';
+        }
+        
+        function hideDoorHint() {
+            if (doorHintElement) {
+                doorHintElement.style.display = 'none';
+            }
+        }
+        
+        // Try to open door
+        function tryOpenDoor() {
+            if (isTransitioning) return;
+            
+            let nearestDoor = null;
+            let nearestDistance = 2.5;
+            
+            doorZones.forEach(door => {
+                const distance = camera.position.distanceTo(door.position);
+                if (distance < nearestDistance) {
+                    nearestDoor = door;
+                    nearestDistance = distance;
+                }
+            });
+            
+            if (nearestDoor) {
+                startTransition(nearestDoor);
+            }
+        }
+        
+        // Start transition
+        function startTransition(door) {
+            isTransitioning = true;
+            transitionTarget = 1;
+            
+            // Быстрее затемнение
+            setTimeout(() => {
+                if (isIndoors) {
+                    // Выходим на улицу - телепортируемся ПРОТИВ нормали (наружу)
+                    const targetPos = door.position.clone().add(door.normal.clone().multiplyScalar(-4));
+                    camera.position.copy(targetPos);
+                    camera.position.y = 1.7;
+                    
+                    // Outdoor DAY lighting
+                    ambientLight.color.set(0x8899bb);
+                    ambientLight.intensity = 1.0;
+                    warmLight1.intensity = 0.3;
+                    sun.intensity = 1.2;
+                    sun.color.set(0xffffff);
+                    scene.fog.color.set(0x8899aa);
+                    scene.fog.density = 0.015;
+                    
+                    isIndoors = false;
+                } else {
+                    // Заходим внутрь - телепортируемся ПО нормали (внутрь)
+                    const targetPos = door.position.clone().add(door.normal.clone().multiplyScalar(2));
+                    camera.position.copy(targetPos);
+                    camera.position.y = 1.7;
+                    
+                    // Indoor warm lighting
+                    ambientLight.color.set(0xffeedd);
+                    ambientLight.intensity = 1.5;
+                    warmLight1.intensity = 1.2;
+                    sun.intensity = 0.8;
+                    sun.color.set(0xffffff);
+                    scene.fog.color.set(0x8899aa);
+                    scene.fog.density = 0.015;
+                    
+                    isIndoors = true;
+                }
+                
+                // Быстрее проявление
+                transitionTarget = 0;
+                
+                setTimeout(() => {
+                    isTransitioning = false;
+                }, 300);
+            }, 300);
+        }
+        
+        // Transition overlay
+        const transitionOverlay = document.createElement('div');
+        transitionOverlay.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: black;
+            opacity: 0;
+            z-index: 80;
+            pointer-events: none;
+            transition: opacity 0.5s ease-in-out;
+        `;
+        document.body.appendChild(transitionOverlay);
+        
+        // Update transition
+        function updateTransition() {
+            if (isTransitioning || transitionAlpha > 0.01) {
+                transitionAlpha += (transitionTarget - transitionAlpha) * 0.1;
+                transitionOverlay.style.opacity = transitionAlpha;
+            }
+        }
+        
+        // Setup doors after model loads
+        setTimeout(setupDoors, 1500);
+        
+        // Add some buildings/obstacles for realism (fallback only)
+        function createBuilding(x, z, width, height, depth, color) {
+            const geometry = new THREE.BoxGeometry(width, height, depth);
+            const material = new THREE.MeshLambertMaterial({ color: color });
+            const building = new THREE.Mesh(geometry, material);
+            building.position.set(x, height / 2, z);
+            building.castShadow = true;
+            building.receiveShadow = true;
+            scene.add(building);
+            collidableObjects.push(building);
+            return building;
+        }
+
+        // Auto-lock pointer on first interaction
+        document.addEventListener('click', () => {
+            if (!inventoryOpen) {
+                renderer.domElement.requestPointerLock();
+            }
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            state.isLocked = document.pointerLockElement === renderer.domElement;
+        });
+
+        // Mouse look using Euler angles
+        const mouseEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+        const mouseSensitivity = 0.002;
+        
+        document.addEventListener('mousemove', (e) => {
+            if (document.pointerLockElement !== renderer.domElement) return;
+            mouseEuler.y -= e.movementX * mouseSensitivity;
+            mouseEuler.x -= e.movementY * mouseSensitivity;
+            mouseEuler.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, mouseEuler.x));
+            camera.quaternion.setFromEuler(mouseEuler);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            switch (e.code) {
+                case 'KeyW': state.moveForward = true; break;
+                case 'KeyA': state.moveLeft = true; break;
+                case 'KeyS': state.moveBackward = true; break;
+                case 'KeyD': state.moveRight = true; break;
+                case 'Space':
+                    if (state.canJump) { state.velocity.y = 8; state.canJump = false; }
+                    break;
+                case 'KeyE':
+                    tryOpenDoor();
+                    break;
+                case 'KeyR':
+                    reload();
+                    break;
+                case 'Tab':
+                    e.preventDefault();
+                    toggleInventory();
+                    break;
+            }
+        });
+
+        // Shooting with left click
+        document.addEventListener('mousedown', (e) => {
+            if (e.button === 0 && document.pointerLockElement === renderer.domElement && !inventoryOpen) {
+                shoot();
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            switch (e.code) {
+                case 'KeyW': state.moveForward = false; break;
+                case 'KeyA': state.moveLeft = false; break;
+                case 'KeyS': state.moveBackward = false; break;
+                case 'KeyD': state.moveRight = false; break;
+            }
+        });
+
+        const clock = new THREE.Clock();
+
+        // Camera animation variables
+        let headBobPhase = 0;
+        let isMoving = false;
+        let isJumping = false;
+
+        // Update timestamp
+        function updateTimestamp() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('en-US', { 
+                year: 'numeric', month: '2-digit', day: '2-digit' 
+            }).replace(/\//g, '/');
+            const timeStr = now.toLocaleTimeString('en-US', { 
+                hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' 
+            });
+            document.getElementById('timestamp').textContent = `${dateStr} ${timeStr}`;
+        }
+        setInterval(updateTimestamp, 1000);
+        updateTimestamp();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+            const elapsed = clock.getElapsedTime();
+
+            if (state.isLocked && !inventoryOpen) {
+                // Gravity
+                state.velocity.y -= 20 * delta;
+
+                // Calculate movement direction
+                const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                forward.y = 0;
+                forward.normalize();
+
+                const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+                right.y = 0;
+                right.normalize();
+
+                // Movement vector
+                const moveVector = new THREE.Vector3(0, 0, 0);
+                const speed = 3;
+
+                if (state.moveForward) moveVector.addScaledVector(forward, speed * delta);
+                if (state.moveBackward) moveVector.addScaledVector(forward, -speed * delta);
+                if (state.moveLeft) moveVector.addScaledVector(right, -speed * delta);
+                if (state.moveRight) moveVector.addScaledVector(right, speed * delta);
+
+                // Apply collision detection if model is loaded
+                if (modelLoaded) {
+                    const newPosition = camera.position.clone().add(moveVector);
+                    checkCollision(newPosition, moveVector);
+                    camera.position.copy(newPosition);
+                    camera.position.y += state.velocity.y * delta;
+                    
+                    // Additional floor check
+                    if (camera.position.y < 1.7) {
+                        camera.position.y = 1.7;
+                        state.velocity.y = 0;
+                        state.canJump = true;
+                    }
+                } else {
+                    camera.position.add(moveVector);
+                    camera.position.y += state.velocity.y * delta;
+                    
+                    // Ground collision
+                    if (camera.position.y < 1.7) {
+                        camera.position.y = 1.7;
+                        state.velocity.y = 0;
+                        state.canJump = true;
+                    }
+                }
+                
+                // Check door proximity for hint
+                checkDoorProximity();
+
+                isMoving = state.moveForward || state.moveBackward || state.moveLeft || state.moveRight;
+                isJumping = camera.position.y > 2.1;
+
+                // Subtle head bob when walking
+                if (isMoving && !isJumping) {
+                    headBobPhase += delta * 8;
+                    const bobAmount = Math.sin(headBobPhase) * 0.015;
+                    camera.position.y += bobAmount;
+                    // Very subtle tilt - apply to mouseEuler.z so it doesn't conflict
+                    mouseEuler.z = Math.sin(headBobPhase) * 0.003;
+                    camera.quaternion.setFromEuler(mouseEuler);
+                } else {
+                    mouseEuler.z = 0;
+                }
+            }
+
+            // Update bullets
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const bullet = bullets[i];
+                bullet.position.add(bullet.userData.velocity.clone().multiplyScalar(delta));
+                bullet.userData.life -= delta;
+                
+                // Check bullet collision with collidable objects
+                const bulletPrevPos = bullet.position.clone().sub(bullet.userData.velocity.clone().multiplyScalar(delta));
+                const bulletDir = bullet.userData.velocity.clone().normalize();
+                const bulletRay = new THREE.Raycaster(bulletPrevPos, bulletDir);
+                bulletRay.far = bullet.userData.velocity.length() * delta + 0.1;
+                const bulletHits = bulletRay.intersectObjects(collidableObjects, true);
+                
+                if (bulletHits.length > 0 || bullet.userData.life <= 0) {
+                    // Create impact effect
+                    if (bulletHits.length > 0) {
+                        const impact = new THREE.PointLight(0xff6600, 1, 2);
+                        impact.position.copy(bulletHits[0].point);
+                        scene.add(impact);
+                        setTimeout(() => scene.remove(impact), 100);
+                    }
+                    
+                    scene.remove(bullet);
+                    bullets.splice(i, 1);
+                }
+            }
+
+            // Update transition overlay
+            updateTransition();
+            
+            // Update shader uniforms
+            postMaterial.uniforms.time.value = elapsed;
+
+            // Render scene to render target first
+            renderer.setRenderTarget(renderTarget);
+            renderer.render(scene, camera);
+
+            // Then render post-processing to screen
+            renderer.setRenderTarget(null);
+            postMaterial.uniforms.tDiffuse.value = renderTarget.texture;
+            renderer.render(postScene, postCamera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderTarget.setSize(window.innerWidth, window.innerHeight);
+            postMaterial.uniforms.resolution.value.set(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
